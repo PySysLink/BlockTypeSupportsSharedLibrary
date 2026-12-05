@@ -10,16 +10,37 @@ blockLibraries:
         configurationValues:
           - name: Code
             defaultValue: ""
-            type: string
+            type: code
+            language: cpp
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
           - name: InputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: OutputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: SampleTime
             defaultValue: -1
             type: double
@@ -38,7 +59,7 @@ blockLibraries:
         configurationValues:
           - name: ProjectDirectory
             defaultValue: ""
-            type: string
+            type: directory
           - name: TargetName
             defaultValue: pysyslink_block
             type: string
@@ -50,10 +71,30 @@ blockLibraries:
             type: string
           - name: InputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: OutputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: SampleTime
             defaultValue: -1
             type: double

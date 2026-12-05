@@ -12,16 +12,36 @@ blockLibraries:
         configurationValues:
           - name: SharedLibraryPath
             defaultValue: ""
-            type: string
+            type: file
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
           - name: InputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: OutputPortTypes
             defaultValue: []
-            type: enum(FullySupportedSignalValueType)[]
+            type: enum[]
+            options:
+              - int
+              - double
+              - bool
+              - complex_double
+              - string
+              - matrix<int>
+              - matrix<double>
+              - matrix<bool>
+              - matrix<complex_double>
           - name: SampleTime
             defaultValue: -1
             type: double
