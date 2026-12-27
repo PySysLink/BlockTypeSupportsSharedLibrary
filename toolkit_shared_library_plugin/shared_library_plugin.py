@@ -8,6 +8,9 @@ import pysyslink_toolkit
 from pysyslink_toolkit.HighLevelBlock import HighLevelBlock
 from pysyslink_toolkit.LowLevelBlockStructure import LowLevelBlock, LowLevelBlockStructure
 from pysyslink_toolkit.PortType import PortCategory
+from pysyslink_toolkit.logs import get_logger
+
+log = get_logger("compile")
 
 
 class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
@@ -328,10 +331,9 @@ endforeach()
                 f"{output}"
             ) from error
 
-        if result.stdout:
-            print(result.stdout, end="")
-        if result.stderr:
-            print(result.stderr, end="")
+        for output in (result.stdout, result.stderr):
+            if output:
+                log.debug("Output of the command to %s:\n%s", description, output.rstrip())
 
     @staticmethod
     def _get_project_directory(block, pslk_path):

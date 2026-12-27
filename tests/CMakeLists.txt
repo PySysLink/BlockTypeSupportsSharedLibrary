@@ -9,8 +9,6 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 find_package(Eigen3 REQUIRED NO_MODULE)
-find_package(fmt REQUIRED)
-find_package(spdlog REQUIRED)
 
 # The library that the block of the tests loads
 add_library(SharedLibraryTestPlugin SHARED typed_block_plugin.cpp)
@@ -20,12 +18,12 @@ target_link_libraries(SharedLibraryTestPlugin PRIVATE PySysLinkBase::PySysLinkBa
 add_executable(SharedLibraryTests
     SharedLibrary_test.cpp
     ${PROJECT_SOURCE_DIR}/src/BlockFactorySharedLibrary.cpp
-    ${PROJECT_SOURCE_DIR}/src/LoggerInstance.cpp
 )
 target_include_directories(SharedLibraryTests PRIVATE ${PROJECT_SOURCE_DIR}/src ${PySysLinkBase_INCLUDE_DIRS})
 target_compile_definitions(SharedLibraryTests PRIVATE TEST_PLUGIN_PATH="$<TARGET_FILE:SharedLibraryTestPlugin>")
 target_link_libraries(SharedLibraryTests PRIVATE
-    PySysLinkBase::PySysLinkBase gtest_main spdlog::spdlog_header_only Eigen3::Eigen yaml-cpp fmt::fmt ${CMAKE_DL_LIBS})
+    PySysLinkBase::PySysLinkBase gtest_main Eigen3::Eigen yaml-cpp ${CMAKE_DL_LIBS})
+pysyslink_link_logging(SharedLibraryTests)
 add_dependencies(SharedLibraryTests SharedLibraryTestPlugin)
 
 include(GoogleTest)

@@ -1,9 +1,8 @@
 #include "BlockFactorySharedLibrary.h"
 #include <stdexcept>
 #include "SimulationBlockSharedLibrary.h"
-#include "spdlog/spdlog.h"
 #include <algorithm>
-#include "LoggerInstance.h"
+#include <PySysLinkBase/Logging.h>
 #include <PySysLinkBase/PortsAndSignalValues/PortTypeMetadata.h>
 #include <iostream>
 
@@ -58,7 +57,7 @@ namespace BlockTypeSupports::SharedLibrarySupport
             "OutputPortTypes", blockConfiguration));
         
 
-        LoggerInstance::GetLogger()->debug("{} class block to create with input types {}, output types {}", blockClass, JoinPortTypes(inputTypes), JoinPortTypes(outputTypes));
+        PSL_LOG_DEBUG("plugin/shared-library", "{} class block to create with input types {}, output types {}", blockClass, JoinPortTypes(inputTypes), JoinPortTypes(outputTypes));
 
         if (blockClass == "SharedLibraryBlocks/SharedLibrary")
         {

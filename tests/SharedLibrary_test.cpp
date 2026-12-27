@@ -9,10 +9,8 @@
 
 #include <PySysLinkBase/PortsAndSignalValues/SignalValue.h>
 #include <PySysLinkBase/SampleTime.h>
-#include <PySysLinkBase/SpdlogManager.h>
 
 #include "BlockFactorySharedLibrary.h"
-#include "LoggerInstance.h"
 
 using namespace PySysLinkBase;
 using BlockTypeSupports::SharedLibrarySupport::BlockFactorySharedLibrary;
@@ -26,11 +24,6 @@ namespace
     class SharedLibrary : public testing::Test
     {
         protected:
-            void SetUp() override
-            {
-                BlockTypeSupports::SharedLibrarySupport::LoggerInstance::SetLogger(std::make_shared<spdlog::logger>("test"));
-            }
-
             static Block CreateBlock(const std::string& functionName, const Names& inputTypes, const Names& outputTypes, Configuration changes = {})
             {
                 const auto getPortTypes = [](const Names& types) {

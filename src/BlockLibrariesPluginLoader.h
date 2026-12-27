@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 #include <dlfcn.h> // For Linux/macOS dynamic linking. Use `windows.h` for Windows.
-#include <spdlog/spdlog.h>
+#include <PySysLinkBase/Logging.h>
 #include <filesystem>
 #include <type_traits>
 #include <stdexcept>
@@ -23,31 +23,25 @@ namespace BlockTypeSupports::SharedLibrarySupport {
                 std::map<std::string, std::unique_ptr<ISharedLibraryBlockFactory>> factoryRegistry;
                 
                 for (const auto& pluginPath : this->FindSharedLibraries(pluginDirectory)) {
-                    std::cout << "Plugin to load: " << pluginPath << std::endl;
-                    LoggerInstance::GetLogger()->debug("Trying to load plugin: {}", pluginPath);
+                    PSL_LOG_DEBUG("plugin/shared-library", "Trying to load plugin: {}", pluginPath);
 
                     void* handle = dlopen(pluginPath.c_str(), RTLD_LAZY);
                     if (!handle) {
-                        LoggerInstance::GetLogger()->error("Failed to load block library plugin: {}", pluginPath);
-                        LoggerInstance::GetLogger()->error(dlerror());
+                        PSL_LOG_WARN("plugin/shared-library", "The block library {} could not be loaded, its blocks are not available: {}", pluginPath, dlerror());
                         continue;
                     }
-                    LoggerInstance::GetLogger()->debug("Handle obtained for plugin: {}", pluginPath);
-                    std::cout << "Handle obtained for plugin: " << pluginPath << std::endl;
+                    PSL_LOG_DEBUG("plugin/shared-library", "Handle obtained for plugin: {}", pluginPath);
 
                     auto registerFunc = reinterpret_cast<void(*)(std::map<std::string, std::unique_ptr<ISharedLibraryBlockFactory>>&)>(dlsym(handle, "RegisterSharedLibraryFactories"));
-                    LoggerInstance::GetLogger()->debug("registerFunc get from plugin: {}", pluginPath);
-                    std::cout << "registerFunc get from plugin: " << pluginPath << std::endl;
+                    PSL_LOG_DEBUG("plugin/shared-library", "registerFunc get from plugin: {}", pluginPath);
 
                     if (!registerFunc) {
-                        LoggerInstance::GetLogger()->error("Failed to find entry point in: {}", pluginPath);
-                        LoggerInstance::GetLogger()->error(dlerror());
+                        PSL_LOG_WARN("plugin/shared-library", "The block library {} does not have its entry point, its blocks are not available", pluginPath);
                         dlclose(handle);
                         continue;
                     }
-                    std::cout << "Block library plugin loaded: " << pluginPath << std::endl;
 
-                    LoggerInstance::GetLogger()->debug("Block library plugin loaded: {}", pluginPath);
+                    PSL_LOG_DEBUG("plugin/shared-library", "Block library plugin loaded: {}", pluginPath);
                     registerFunc(factoryRegistry);
                 }
                 return factoryRegistry;
@@ -68,7 +62,7 @@ namespace BlockTypeSupports::SharedLibrarySupport {
                         }
                     }
                 } catch (const std::filesystem::filesystem_error& e) {
-                    LoggerInstance::GetLogger()->error("Error accessing directory: {}", e.what());
+                    PSL_LOG_WARN("plugin/shared-library", "Error accessing directory: {}", e.what());
                 }
 
                 return sharedLibraries;

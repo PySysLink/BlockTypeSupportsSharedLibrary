@@ -1,14 +1,12 @@
 # Define the shared library
 add_library(BlockTypeSupportsSharedLibrarySupport SHARED RegisterBlockFactories.cpp
             BlockFactorySharedLibrary.cpp
-            LoggerInstance.cpp
             )
 
 include(FetchContent)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-find_package(spdlog REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 add_library(yaml-cpp-static STATIC IMPORTED)
@@ -17,9 +15,6 @@ set_target_properties(yaml-cpp-static PROPERTIES
     IMPORTED_LOCATION "/usr/lib64/libyaml-cpp.a"
     INTERFACE_INCLUDE_DIRECTORIES "/usr/include"
 )
-
-find_package(fmt REQUIRED)
-
 
 # -------------------------------------------------------------------
 # Eigen3 (system)
@@ -31,10 +26,11 @@ target_link_libraries(BlockTypeSupportsSharedLibrarySupport
     PRIVATE
         PySysLinkBase::PySysLinkBase
         yaml-cpp-static
-        spdlog::spdlog_header_only
-        fmt::fmt
         Eigen3::Eigen
 )
+
+# The log messages
+pysyslink_link_logging(BlockTypeSupportsSharedLibrarySupport)
 
 # -------------------------------------------------------------------
 # Filesystem
