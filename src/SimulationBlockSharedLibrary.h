@@ -108,8 +108,13 @@ namespace BlockTypeSupports::SharedLibrarySupport
                     const std::shared_ptr<PySysLinkBase::OutputPort>& port,
                     const PySysLinkBase::FullySupportedSignalValue& value)
                 {
-                    port->SetValue(
-                        std::make_shared<PySysLinkBase::SignalValue<T>>(std::get<T>(value)));
+                    const T* typedValue = std::get_if<T>(&value);
+                    if (!typedValue)
+                    {
+                        throw std::runtime_error(
+                            "The type of an output of the SharedLibrary compute function is not the one of its port");
+                    }
+                    port->SetValue(std::make_shared<PySysLinkBase::SignalValue<T>>(*typedValue));
                 };
             });
         }
@@ -240,12 +245,20 @@ namespace BlockTypeSupports::SharedLibrarySupport
         {
             ReadInputs();
 
-            computeFunction(
-                currentSampleTime,
-                currentTime,
-                isMinorStep,
-                inputValues,
-                outputValues);
+            try
+            {
+                computeFunction(
+                    currentSampleTime,
+                    currentTime,
+                    isMinorStep,
+                    inputValues,
+                    outputValues);
+            }
+            catch (const std::bad_variant_access&)
+            {
+                throw std::runtime_error(
+                    "The types of the arguments of the SharedLibrary compute function are not the ones of the input ports");
+            }
 
             if (outputValues.size() != outputPorts.size())
             {

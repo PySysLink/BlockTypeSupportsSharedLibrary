@@ -41,27 +41,7 @@ add_subdirectory(src)
 
 include(CTest)
 if(BUILD_TESTING)
-    add_library(shared_library_typed_test_plugin SHARED
-        tests/typed_block_plugin.cpp)
-    target_include_directories(shared_library_typed_test_plugin PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-        ${PySysLinkBase_INCLUDE_DIRS})
-    target_link_libraries(shared_library_typed_test_plugin PRIVATE
-        PySysLinkBase::PySysLinkBase)
-
-    add_executable(shared_library_block_test
-        tests/shared_library_block_test.cpp)
-    target_include_directories(shared_library_block_test PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-        ${PySysLinkBase_INCLUDE_DIRS})
-    target_link_libraries(shared_library_block_test PRIVATE
-        PySysLinkBase::PySysLinkBase
-        ${CMAKE_DL_LIBS})
-
-    add_test(
-        NAME shared_library_block_test
-        COMMAND shared_library_block_test
-            $<TARGET_FILE:shared_library_typed_test_plugin>)
+    add_subdirectory(tests)
 endif()
 
 

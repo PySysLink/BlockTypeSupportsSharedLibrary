@@ -1,3 +1,5 @@
+#include <stdexcept>
+#include <string>
 #include <tuple>
 
 #include "SharedLibraryBlockApi.h"
@@ -62,4 +64,29 @@ extern "C" void typedTestBlockSingleZeroCrossing(
 {
     BlockTypeSupports::SharedLibrarySupport::InvokeTypedZeroCrossings<&SingleZeroCrossing>(
         sampleTime, currentTime, inputs, values);
+}
+
+// The other functions use the common signature directly
+
+using BlockTypeSupports::SharedLibrarySupport::SignalValue;
+using SampleTimePointer = std::shared_ptr<PySysLinkBase::SampleTime>;
+
+extern "C" void copyInputs(const SampleTimePointer&, double, bool, const std::vector<SignalValue>& inputs, std::vector<SignalValue>& outputs)
+{
+    outputs = inputs;
+}
+
+extern "C" void describeCall(const SampleTimePointer& sampleTime, double currentTime, bool, const std::vector<SignalValue>&, std::vector<SignalValue>& outputs)
+{
+    outputs[0] = std::to_string(sampleTime->GetDiscreteSampleTime()) + " " + std::to_string(currentTime);
+}
+
+extern "C" void throwError(const SampleTimePointer&, double, bool, const std::vector<SignalValue>&, std::vector<SignalValue>&)
+{
+    throw std::runtime_error("block failure");
+}
+
+extern "C" void removeOutputs(const SampleTimePointer&, double, bool, const std::vector<SignalValue>&, std::vector<SignalValue>& outputs)
+{
+    outputs.clear();
 }
