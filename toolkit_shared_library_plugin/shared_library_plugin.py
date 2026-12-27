@@ -12,6 +12,7 @@ from pysyslink_toolkit.PortType import PortCategory
 
 class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
     _EMBEDDED_FUNCTION_NAME = "computeOutputs"
+    _EMBEDDED_ZERO_CROSSINGS_NAME = "zeroCrossings"
     _DEFAULT_PROJECT_TARGET = "pysyslink_block"
 
     def _compile_block(
@@ -27,10 +28,17 @@ class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
         self._validate_identifier(function_name, "ComputeFunctionName")
 
         if high_level_block.block_type == "CppBlockEmbedded":
-            library_path = self._build_embedded_block(
+            library_path, zero_crossings_name = self._build_embedded_block(
                 high_level_block, build_root, build_directory, function_name
             )
         elif high_level_block.block_type == "CMakeBlock":
+            zero_crossings_name = self._get_property_value(
+                high_level_block, "ZeroCrossingsFunctionName", ""
+            )
+            if zero_crossings_name:
+                self._validate_identifier(
+                    zero_crossings_name, "ZeroCrossingsFunctionName"
+                )
             library_path = self._build_cmake_block(
                 high_level_block, pslk_path, build_root, build_directory
             )
@@ -58,6 +66,7 @@ class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
             **{
                 "SharedLibraryPath[string]": str(library_path),
                 "ComputeFunctionName[string]": function_name,
+                "ZeroCrossingsFunctionName[string]": zero_crossings_name,
                 "SampleTime[double]": float(
                     self._get_property_value(high_level_block, "SampleTime", -1)
                 ),
@@ -79,7 +88,14 @@ class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
         if not isinstance(code, str) or not code.strip():
             raise ValueError("CppBlockEmbedded requires non-empty Code")
 
-        self._write_embedded_project(build_root, code, function_name)
+        zero_crossings_name = (
+            f"{function_name}ZeroCrossings"
+            if self._defines_zero_crossings(code)
+            else ""
+        )
+        self._write_embedded_project(
+            build_root, code, function_name, zero_crossings_name
+        )
         self._run_cmake_configure(build_root, build_directory)
         self._run_cmake_build(build_directory, "pysyslink_embedded_block")
 
@@ -89,9 +105,23 @@ class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
                 f"Embedded block build did not produce the expected shared "
                 f"library: {library_path}"
             )
-        return library_path.resolve()
+        return library_path.resolve(), zero_crossings_name
 
-    def _write_embedded_project(self, build_root, code, function_name):
+    @classmethod
+    def _defines_zero_crossings(cls, code):
+        # Comments and strings are matched first, so that names inside them do not count
+        tokens = re.finditer(
+            r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\])*\""
+            r"|'(?:\\.|[^'\\])'"
+            rf"|\b(?P<name>{cls._EMBEDDED_ZERO_CROSSINGS_NAME})\s*\(",
+            code,
+            re.DOTALL,
+        )
+        return any(token["name"] for token in tokens)
+
+    def _write_embedded_project(
+        self, build_root, code, function_name, zero_crossings_name
+    ):
         source = (
             "#include <memory>\n"
             "#include <tuple>\n"
@@ -111,6 +141,20 @@ class SharedLibraryPlugin(pysyslink_toolkit.BlockLibraryPlugin):
             "        sampleTime, currentTime, isMinorStep, inputs, outputs);\n"
             "}\n"
         )
+        if zero_crossings_name:
+            source += (
+                "\nextern \"C\" void "
+                f"{zero_crossings_name}(\n"
+                "    const std::shared_ptr<PySysLinkBase::SampleTime>& sampleTime,\n"
+                "    double currentTime,\n"
+                "    const std::vector<BlockTypeSupports::SharedLibrarySupport::SignalValue>& inputs,\n"
+                "    std::vector<double>& values)\n"
+                "{\n"
+                "    BlockTypeSupports::SharedLibrarySupport::InvokeTypedZeroCrossings<"
+                f"&{self._EMBEDDED_ZERO_CROSSINGS_NAME}>(\n"
+                "        sampleTime, currentTime, inputs, values);\n"
+                "}\n"
+            )
         (build_root / "embedded_block.cpp").write_text(source, encoding="utf-8")
         (build_root / "CMakeLists.txt").write_text(
             self._embedded_cmake_project(), encoding="utf-8"

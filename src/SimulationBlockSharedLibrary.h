@@ -3,6 +3,8 @@
 
 #include <dlfcn.h>
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -32,11 +34,39 @@ namespace BlockTypeSupports::SharedLibrarySupport
         std::vector<std::shared_ptr<PySysLinkBase::OutputPort>> outputPorts;
         std::vector<InputReader> inputReaders;
         std::vector<OutputWriter> outputWriters;
-        std::vector<PySysLinkBase::FullySupportedSignalValue> inputValues;
+        // Buffer for the calls to the library
+        mutable std::vector<PySysLinkBase::FullySupportedSignalValue> inputValues;
         std::vector<PySysLinkBase::FullySupportedSignalValue> outputValues;
         std::shared_ptr<PySysLinkBase::SampleTime> sampleTime;
         void* libraryHandle = nullptr;
         SharedLibraryComputeFunction computeFunction = nullptr;
+        SharedLibraryZeroCrossingsFunction zeroCrossingsFunction = nullptr;
+
+        void ReadInputs() const
+        {
+            for (std::size_t i = 0; i < inputPorts.size(); ++i)
+            {
+                inputReaders[i](inputPorts[i], inputValues[i]);
+            }
+        }
+
+        // Closes the library if it fails, as it is called from the constructor
+        void* FindFunction(const std::string& description, const std::string& name, const std::string& libraryPath)
+        {
+            dlerror();
+            void* function = dlsym(libraryHandle, name.c_str());
+            const char* symbolError = dlerror();
+            if (symbolError || !function)
+            {
+                const std::string error = symbolError ? symbolError : "symbol resolved to null";
+                dlclose(libraryHandle);
+                libraryHandle = nullptr;
+                throw std::runtime_error(
+                    "Failed to find " + description + " function '" + name + "' in '" +
+                    libraryPath + "': " + error);
+            }
+            return function;
+        }
 
         static PySysLinkBase::FullySupportedSignalValue CreateValue(
             const PySysLinkBase::PortTypeMetadata& type)
@@ -126,6 +156,13 @@ namespace BlockTypeSupports::SharedLibrarySupport
             const auto functionName =
                 PySysLinkBase::ConfigurationValueManager::TryGetConfigurationValue<std::string>(
                     "ComputeFunctionName", blockConfiguration);
+            std::string zeroCrossingsFunctionName;
+            if (blockConfiguration.count("ZeroCrossingsFunctionName") != 0)
+            {
+                zeroCrossingsFunctionName =
+                    PySysLinkBase::ConfigurationValueManager::TryGetConfigurationValue<std::string>(
+                        "ZeroCrossingsFunctionName", blockConfiguration);
+            }
 
             libraryHandle = dlopen(libraryPath.c_str(), RTLD_NOW | RTLD_LOCAL);
             if (!libraryHandle)
@@ -136,18 +173,12 @@ namespace BlockTypeSupports::SharedLibrarySupport
                     (error ? error : "unknown dynamic loader error"));
             }
 
-            dlerror();
             computeFunction = reinterpret_cast<SharedLibraryComputeFunction>(
-                dlsym(libraryHandle, functionName.c_str()));
-            const char* symbolError = dlerror();
-            if (symbolError || !computeFunction)
+                FindFunction("compute", functionName, libraryPath));
+            if (!zeroCrossingsFunctionName.empty())
             {
-                const std::string error = symbolError ? symbolError : "symbol resolved to null";
-                dlclose(libraryHandle);
-                libraryHandle = nullptr;
-                throw std::runtime_error(
-                    "Failed to find compute function '" + functionName + "' in '" +
-                    libraryPath + "': " + error);
+                zeroCrossingsFunction = reinterpret_cast<SharedLibraryZeroCrossingsFunction>(
+                    FindFunction("zero crossings", zeroCrossingsFunctionName, libraryPath));
             }
 
             const double _sampleTime =
@@ -163,6 +194,7 @@ namespace BlockTypeSupports::SharedLibrarySupport
                 sampleTime = std::make_shared<PySysLinkBase::SampleTime>(
                     PySysLinkBase::SampleTimeType::inherited,
                     std::vector<PySysLinkBase::SampleTimeType>{
+                        PySysLinkBase::SampleTimeType::continuous,
                         PySysLinkBase::SampleTimeType::discrete});
             } else {
                 sampleTime = std::make_shared<PySysLinkBase::SampleTime>(
@@ -206,10 +238,7 @@ namespace BlockTypeSupports::SharedLibrarySupport
             double currentTime,
             bool isMinorStep = false) override
         {
-            for (std::size_t i = 0; i < inputPorts.size(); ++i)
-            {
-                inputReaders[i](inputPorts[i], inputValues[i]);
-            }
+            ReadInputs();
 
             computeFunction(
                 currentSampleTime,
@@ -230,6 +259,28 @@ namespace BlockTypeSupports::SharedLibrarySupport
             }
 
             return GetOutputPorts();
+        }
+
+        const std::vector<std::pair<double, double>> GetEvents(
+            const std::shared_ptr<PySysLinkBase::SampleTime> currentSampleTime,
+            double eventTime,
+            std::vector<double>,
+            bool = false) const override
+        {
+            std::vector<std::pair<double, double>> events;
+            if (!zeroCrossingsFunction)
+            {
+                return events;
+            }
+
+            ReadInputs();
+            std::vector<double> values;
+            zeroCrossingsFunction(currentSampleTime, eventTime, inputValues, values);
+            for (const double value : values)
+            {
+                events.emplace_back(value, std::numeric_limits<double>::quiet_NaN());
+            }
+            return events;
         }
 
         bool _TryUpdateConfigurationValue(std::string, PySysLinkBase::ConfigurationValue) override

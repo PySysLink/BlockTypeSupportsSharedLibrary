@@ -22,6 +22,14 @@ namespace BlockTypeSupports::SharedLibrarySupport
         const std::vector<SignalValue>& inputs,
         std::vector<SignalValue>& outputs);
 
+    // Optional function. The solver makes a step at the times when one of the values changes sign.
+    // It is called with values empty, and must always add the same number of them.
+    using SharedLibraryZeroCrossingsFunction = void (*)(
+        const std::shared_ptr<PySysLinkBase::SampleTime>& sampleTime,
+        double currentTime,
+        const std::vector<SignalValue>& inputs,
+        std::vector<double>& values);
+
     template <typename Function>
     struct TypedFunctionTraits;
 
@@ -103,6 +111,56 @@ namespace BlockTypeSupports::SharedLibrarySupport
             outputs,
             InputIndices{},
             OutputIndices{});
+    }
+
+    template <auto Function, std::size_t... InputIndices>
+    auto CallTypedZeroCrossings(
+        const std::shared_ptr<PySysLinkBase::SampleTime>& sampleTime,
+        double currentTime,
+        const std::vector<SignalValue>& inputs,
+        std::index_sequence<InputIndices...>)
+    {
+        using Args = typename TypedFunctionTraits<decltype(Function)>::ArgsTuple;
+
+        if (inputs.size() != sizeof...(InputIndices))
+        {
+            throw std::invalid_argument("Typed zero crossings function input count does not match configured input ports");
+        }
+
+        return Function(
+            sampleTime,
+            currentTime,
+            std::get<
+                std::remove_cv_t<std::remove_reference_t<
+                    std::tuple_element_t<InputIndices + 2, Args>>>>(inputs[InputIndices])...);
+    }
+
+    // Function(sampleTime, currentTime, inputs...) returns a double or a std::vector<double>
+    template <auto Function>
+    void InvokeTypedZeroCrossings(
+        const std::shared_ptr<PySysLinkBase::SampleTime>& sampleTime,
+        double currentTime,
+        const std::vector<SignalValue>& inputs,
+        std::vector<double>& values)
+    {
+        using Traits = TypedFunctionTraits<decltype(Function)>;
+        using Return = typename Traits::ReturnType;
+
+        static_assert(Traits::ArgumentCount >= 2, "Typed zero crossings functions require sample time and current time arguments");
+        static_assert(
+            std::is_same_v<Return, double> || std::is_same_v<Return, std::vector<double>>,
+            "Typed zero crossings functions must return a double or a std::vector<double>");
+
+        auto result = CallTypedZeroCrossings<Function>(
+            sampleTime, currentTime, inputs, std::make_index_sequence<Traits::ArgumentCount - 2>{});
+        if constexpr (std::is_same_v<Return, double>)
+        {
+            values.assign(1, result);
+        }
+        else
+        {
+            values = std::move(result);
+        }
     }
 }
 

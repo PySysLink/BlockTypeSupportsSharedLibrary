@@ -77,13 +77,48 @@ these configuration values:
 |---|---|---|
 | `SharedLibraryPath` | `string` | Path to the user-provided `.so` |
 | `ComputeFunctionName` | `string` | Exported entry-point name |
+| `ZeroCrossingsFunctionName` | `string` | Exported zero crossings function, or empty |
 | `InputPortTypes` | `string[]` | One port type per input, e.g. `FullySupportedSignalValue.int` |
 | `OutputPortTypes` | `string[]` | One port type per output, in the same format |
-| `SampleTime` | `double` | Discrete sample time; `-1` requests inherited discrete time |
+| `SampleTime` | `double` | Discrete sample time; `-1` inherits it |
 
 Port counts come from the lengths of the type arrays. A positive `SampleTime`
 creates a discrete sample time; the default `-1` allows the simulation to
-resolve an inherited discrete sample time.
+resolve an inherited sample time, either continuous or discrete. In continuous
+time the function is also called for the intermediate steps of the solver, with
+`isMinorStep` set, and `sampleTime->GetDiscreteSampleTime()` is not available.
+
+## Zero crossings
+
+In continuous time, the solver can step over the instant when a block changes
+its behavior. To make it stop there, export a second function and set its name
+in `ZeroCrossingsFunctionName`. It gives one or more values that change sign at
+those instants:
+
+```cpp
+std::vector<double> userZeroCrossings(
+    std::shared_ptr<PySysLinkBase::SampleTime> sampleTime,
+    double currentTime,
+    double input)
+{
+    return {input - 1.0, input + 1.0};
+}
+
+extern "C" void zeroCrossingsOfBlock(
+    const std::shared_ptr<PySysLinkBase::SampleTime>& sampleTime,
+    double currentTime,
+    const std::vector<BlockTypeSupports::SharedLibrarySupport::SignalValue>& inputs,
+    std::vector<double>& values)
+{
+    BlockTypeSupports::SharedLibrarySupport::InvokeTypedZeroCrossings<&userZeroCrossings>(
+        sampleTime, currentTime, inputs, values);
+}
+```
+
+The typed function returns a `double` or a `std::vector<double>`. It must always
+return the same number of values. The solver calls it many times while it looks
+for the instant, also with times that go back, so it must not change the state
+of the block. It is not used with a discrete sample time.
 
 ## High-level C++ blocks
 
@@ -109,9 +144,23 @@ std::tuple<double> computeOutputs(
 }
 ```
 
+If the code also defines a typed function named `zeroCrossings`, with the same
+parameters except `isMinorStep`, it gives the zero crossings of the block:
+
+```cpp
+double zeroCrossings(
+    std::shared_ptr<PySysLinkBase::SampleTime> sampleTime,
+    double currentTime,
+    int input)
+{
+    return input - 1.0;
+}
+```
+
 `CMakeBlock` takes a `ProjectDirectory` and `TargetName`. The project must
 define a shared-library target with that name and export the configured
-`ComputeFunctionName` using the generic entry-point signature shown above. The
+`ComputeFunctionName` using the generic entry-point signature shown above, and
+the `ZeroCrossingsFunctionName` if it is set. The
 project configures and links its own dependencies (including PySysLinkBase and
 the shared-library support headers); `CMakeConfigureArguments` can pass
 additional `-D` options to CMake. The plugin configures the project directly

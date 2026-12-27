@@ -1,3 +1,4 @@
+import ctypes
 import sys
 import tempfile
 import unittest
@@ -67,6 +68,54 @@ std::tuple<double> computeOutputs(
 
         self._assert_lowered_block(result, "computeBlock")
 
+    def test_embedded_zero_crossings_are_exported(self):
+        code = """
+std::tuple<double> computeOutputs(
+    std::shared_ptr<PySysLinkBase::SampleTime>, double, bool, int input)
+{
+    return {input > 1 ? 1.0 : 0.0};
+}
+
+double zeroCrossings(
+    std::shared_ptr<PySysLinkBase::SampleTime>, double currentTime, int input)
+{
+    return input - currentTime;
+}
+"""
+        block = self._block(
+            "CppBlockEmbedded",
+            {"Code": code, "ComputeFunctionName": "computeBlock"},
+        )
+
+        result = SharedLibraryPlugin(None)._compile_block(
+            block, str(self.system_path)
+        )
+
+        self._assert_lowered_block(
+            result, "computeBlock", "computeBlockZeroCrossings"
+        )
+        library = ctypes.CDLL(
+            result.blocks[0].extra["SharedLibraryPath[string]"]
+        )
+        self.assertTrue(hasattr(library, "computeBlockZeroCrossings"))
+
+    def test_zero_crossings_are_only_detected_in_code(self):
+        for code, expected in (
+            ("double zeroCrossings(int) { return 1; }", True),
+            ("double zeroCrossings\n  (int) { return 1; }", True),
+            ("// it's\ndouble zeroCrossings(int) { return 1; }", True),
+            ("// double zeroCrossings(int)", False),
+            ("/* double\nzeroCrossings(int) */", False),
+            ('auto text = "say \\"hi\\" to zeroCrossings()";', False),
+            ("char c = '\"'; double zeroCrossings(int) { return 1; }", True),
+            ("double myzeroCrossings(int) { return 1; }", False),
+            ("", False),
+        ):
+            with self.subTest(code):
+                self.assertEqual(
+                    SharedLibraryPlugin._defines_zero_crossings(code), expected
+                )
+
     def test_cmake_project_builds_and_lowers_to_shared_library_block(self):
         project = self.root / "source"
         project.mkdir()
@@ -105,6 +154,7 @@ extern "C" void computeBlock(
                 "ProjectDirectory": "source",
                 "TargetName": "pysyslink_block",
                 "ComputeFunctionName": "computeBlock",
+                "ZeroCrossingsFunctionName": "blockEvents",
             },
         )
 
@@ -112,13 +162,19 @@ extern "C" void computeBlock(
             block, str(self.system_path)
         )
 
-        self._assert_lowered_block(result, "computeBlock")
+        self._assert_lowered_block(result, "computeBlock", "blockEvents")
 
-    def _assert_lowered_block(self, result, function_name):
+    def _assert_lowered_block(
+        self, result, function_name, zero_crossings_name=""
+    ):
         self.assertEqual(len(result.blocks), 1)
         low_level_block = result.blocks[0]
         self.assertEqual(low_level_block.block_class, "SharedLibraryBlocks/SharedLibrary")
         self.assertEqual(low_level_block.extra["ComputeFunctionName[string]"], function_name)
+        self.assertEqual(
+            low_level_block.extra["ZeroCrossingsFunctionName[string]"],
+            zero_crossings_name,
+        )
         self.assertEqual(low_level_block.extra["SampleTime[double]"], 0.25)
         self.assertTrue(
             Path(low_level_block.extra["SharedLibraryPath[string]"]).is_file()

@@ -69,6 +69,11 @@ blockLibraries:
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
+          - name: ZeroCrossingsFunctionName
+            defaultValue: ""
+            type: string
+            metadata:
+              description: Exported function with the zero crossings of the block (optional)
           - name: InputPortTypes
             defaultValue: []
             type: enum[]
