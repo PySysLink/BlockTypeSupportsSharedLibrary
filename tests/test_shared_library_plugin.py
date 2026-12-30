@@ -8,14 +8,10 @@ import pytest
 
 from pysyslink_toolkit.HighLevelBlock import HighLevelBlock
 from pysyslink_toolkit.PortType import FullySupportedSignalValueType, PortType
+from pysyslink_toolkit.block_libraries.ParseBlockLibraries import load_block_library_plugins_from_paths
 
-sys.path.insert(
-    0,
-    str(
-        Path(__file__).resolve().parents[1]
-        / "toolkit_shared_library_plugin"
-    ),
-)
+PLUGIN_DIRECTORY = Path(__file__).resolve().parents[1] / "toolkit_shared_library_plugin"
+sys.path.insert(0, str(PLUGIN_DIRECTORY))
 from shared_library_plugin import SharedLibraryPlugin
 
 
@@ -56,6 +52,18 @@ def check_low_level_block(structure, zero_crossings_name=""):
     assert block.extra["SampleTime[double]"] == 0.25
     assert Path(block.extra["SharedLibraryPath[string]"]).is_file()
     assert structure.port_map == {("input", 0): (block.id, 0), ("output", 0): (block.id, 0)}
+
+
+def test_ports_have_a_number_if_there_are_several(pslk_path):
+    plugin = next(
+        plugin for plugin in load_block_library_plugins_from_paths([str(PLUGIN_DIRECTORY)])
+        if Path(plugin.block_library_plugin_config.yaml_filename).parent == PLUGIN_DIRECTORY
+    )
+    for types, labels in ((["double"], [""]), (["double", "int"], ["1", "2"]), ([], [])):
+        block = create_block("CppBlockEmbedded", {})
+        block.properties.update({name: {"type": "enum[]", "value": types} for name in ("InputPortTypes", "OutputPortTypes")})
+        render = plugin.get_block_render_information(block, str(pslk_path))
+        assert render.input_port_labels == render.output_port_labels == labels
 
 
 def test_embedded_code(pslk_path):

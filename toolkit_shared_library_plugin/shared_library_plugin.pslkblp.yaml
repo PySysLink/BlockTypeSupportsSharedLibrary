@@ -46,6 +46,9 @@ blockLibraries:
             type: double
         inputPortNumber: length(InputPortTypes)
         outputPortNumber: length(OutputPortTypes)
+        inputPortLabels: &PortNumbers # Only if there are several
+          generator: '[str(i + 1) for i in range(PortCount)] if PortCount != 1 else [""]'
+        outputPortLabels: *PortNumbers
         inputPortTypes:
           by_configuration:
             port_category: FullySupportedSignalValue
@@ -105,6 +108,8 @@ blockLibraries:
             type: double
         inputPortNumber: length(InputPortTypes)
         outputPortNumber: length(OutputPortTypes)
+        inputPortLabels: *PortNumbers
+        outputPortLabels: *PortNumbers
         inputPortTypes:
           by_configuration: 
             port_category: FullySupportedSignalValue
