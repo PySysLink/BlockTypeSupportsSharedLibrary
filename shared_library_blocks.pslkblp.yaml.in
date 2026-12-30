@@ -9,13 +9,18 @@ blockLibraries:
   - name: SharedLibraryBlocks
     blockTypes:
       - name: SharedLibrary
+        description: >-
+          Runs a function of a shared library that is already built. It is the low level version of CppBlockEmbedded and
+          CMakeBlock.
         configurationValues:
           - name: SharedLibraryPath
             defaultValue: ""
             type: file
+            description: File of the library (.so)
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
+            description: Exported function that calculates the outputs
           - name: ZeroCrossingsFunctionName
             defaultValue: ""
             type: string
@@ -24,6 +29,7 @@ blockLibraries:
           - name: InputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each input port. They also set the number of ports
             options:
               - int
               - double
@@ -37,6 +43,7 @@ blockLibraries:
           - name: OutputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each output port. They also set the number of ports
             options:
               - int
               - double
@@ -50,6 +57,7 @@ blockLibraries:
           - name: SampleTime
             defaultValue: -1
             type: double
+            description: Discrete sample time, or -1 to inherit it
         inputPortNumber: length(InputPortTypes)
         outputPortNumber: length(OutputPortTypes)
         inputPortTypes:

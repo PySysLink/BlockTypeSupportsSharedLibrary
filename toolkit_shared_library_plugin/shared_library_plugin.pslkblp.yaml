@@ -7,17 +7,23 @@ blockLibraries:
   - name: shared_library_plugin
     blockTypes:
       - name: CppBlockEmbedded
+        description: >-
+          Runs C++ code that is written in the block. The code is compiled with CMake when the model is compiled, so it
+          is as fast as the blocks of the libraries.
         configurationValues:
           - name: Code
             defaultValue: ""
             type: code
+            description: C++ code with the function computeOutputs
             language: cpp
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
+            description: Name of the exported function, that is generated
           - name: InputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each input port. They also set the number of ports
             options:
               - int
               - double
@@ -31,6 +37,7 @@ blockLibraries:
           - name: OutputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each output port. They also set the number of ports
             options:
               - int
               - double
@@ -44,6 +51,7 @@ blockLibraries:
           - name: SampleTime
             defaultValue: -1
             type: double
+            description: Discrete sample time, or -1 to inherit it
         inputPortNumber: length(InputPortTypes)
         outputPortNumber: length(OutputPortTypes)
         inputPortLabels: &PortNumbers # Only if there are several
@@ -59,19 +67,26 @@ blockLibraries:
             configuration_value: OutputPortTypes
 
       - name: CMakeBlock
+        description: >-
+          Runs a function of a CMake project, that is built when the model is compiled. It is used for the C++ code that
+          has several files, or that needs other libraries.
         configurationValues:
           - name: ProjectDirectory
             defaultValue: ""
             type: directory
+            description: Folder with the CMakeLists.txt
           - name: TargetName
             defaultValue: pysyslink_block
             type: string
+            description: Target with the shared library
           - name: CMakeConfigureArguments
             defaultValue: []
             type: string[]
+            description: More arguments for CMake, like -DOPTION=ON
           - name: ComputeFunctionName
             defaultValue: computeBlock
             type: string
+            description: Exported function that calculates the outputs
           - name: ZeroCrossingsFunctionName
             defaultValue: ""
             type: string
@@ -80,6 +95,7 @@ blockLibraries:
           - name: InputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each input port. They also set the number of ports
             options:
               - int
               - double
@@ -93,6 +109,7 @@ blockLibraries:
           - name: OutputPortTypes
             defaultValue: []
             type: enum[]
+            description: Type of each output port. They also set the number of ports
             options:
               - int
               - double
@@ -106,6 +123,7 @@ blockLibraries:
           - name: SampleTime
             defaultValue: -1
             type: double
+            description: Discrete sample time, or -1 to inherit it
         inputPortNumber: length(InputPortTypes)
         outputPortNumber: length(OutputPortTypes)
         inputPortLabels: *PortNumbers
