@@ -1,5 +1,39 @@
 # BlockTypeSupportsSharedLibrary
 
+Plugin of the engine of PySysLink that executes functions of shared libraries, with any number of ports and types.
+
+It is part of [PySysLink](https://github.com/PySysLink), an open source framework for the simulation of dynamic systems, and it is installed with [PySysLinkBaseBundle](https://github.com/PySysLink/PySysLinkBaseBundle). To use it, see the [installation](https://pysyslink.readthedocs.io/en/latest/installation.html) and the pages of the blocks that use it, [CppBlockEmbedded](https://pysyslink.readthedocs.io/en/latest/blocks/shared_library_plugin/CppBlockEmbedded.html) and [CMakeBlock](https://pysyslink.readthedocs.io/en/latest/blocks/shared_library_plugin/CMakeBlock.html).
+
+This page is for the developers of this repository.
+
+## High level blocks
+
+They are in `toolkit_shared_library_plugin`, and both are compiled into the low level block `SharedLibrary`, in the folder `build/shared_library` of the model:
+
+- `CppBlockEmbedded` generates the exported function around the code of the user, and builds it with CMake.
+- `CMakeBlock` builds the project of the user, and finds the library of the target with the File API of CMake.
+
+## Low level block
+
+The block `SharedLibrary` has these properties:
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `SharedLibraryPath` | `string` | Path to the user-provided `.so` |
+| `ComputeFunctionName` | `string` | Exported entry-point name |
+| `ZeroCrossingsFunctionName` | `string` | Exported zero crossings function, or empty |
+| `InputPortTypes` | `string[]` | One port type per input, e.g. `FullySupportedSignalValue.int` |
+| `OutputPortTypes` | `string[]` | One port type per output, in the same format |
+| `SampleTime` | `double` | Discrete sample time; `-1` inherits it |
+
+Port counts come from the lengths of the type arrays. A positive `SampleTime`
+creates a discrete sample time; the default `-1` allows the simulation to
+resolve an inherited sample time, either continuous or discrete. In continuous
+time the function is also called for the intermediate steps of the solver, with
+`isMinorStep` set, and `sampleTime->GetDiscreteSampleTime()` is not available.
+
+### Function
+
 The configured `InputPortTypes` and `OutputPortTypes` determine the number and
 types of ports. The shared-library entry point has one common C++ ABI signature
 for every block:
@@ -70,25 +104,7 @@ C++ ABI (compiler, standard library, and build settings) between the two
 libraries. The existing port API returns cloned signal values, so input
 retrieval still incurs copies.
 
-The installed block-library manifest defines a `SharedLibrary` block with
-these configuration values:
-
-| Parameter | Type | Meaning |
-|---|---|---|
-| `SharedLibraryPath` | `string` | Path to the user-provided `.so` |
-| `ComputeFunctionName` | `string` | Exported entry-point name |
-| `ZeroCrossingsFunctionName` | `string` | Exported zero crossings function, or empty |
-| `InputPortTypes` | `string[]` | One port type per input, e.g. `FullySupportedSignalValue.int` |
-| `OutputPortTypes` | `string[]` | One port type per output, in the same format |
-| `SampleTime` | `double` | Discrete sample time; `-1` inherits it |
-
-Port counts come from the lengths of the type arrays. A positive `SampleTime`
-creates a discrete sample time; the default `-1` allows the simulation to
-resolve an inherited sample time, either continuous or discrete. In continuous
-time the function is also called for the intermediate steps of the solver, with
-`isMinorStep` set, and `sampleTime->GetDiscreteSampleTime()` is not available.
-
-## Zero crossings
+### Zero crossings
 
 In continuous time, the solver can step over the instant when a block changes
 its behavior. To make it stop there, export a second function and set its name
@@ -120,53 +136,18 @@ return the same number of values. The solver calls it many times while it looks
 for the instant, also with times that go back, so it must not change the state
 of the block. It is not used with a discrete sample time.
 
-## High-level C++ blocks
+## Building and testing
 
-The toolkit plugin offers two ways to build a shared-library block. Both
-produce a low-level `SharedLibraryBlocks/SharedLibrary` block in the model's
-`build/shared_library` directory.
+The simplest way is to build all the components together, with [PySysLinkBaseBundle](https://github.com/PySysLink/PySysLinkBaseBundle#building-from-the-sources). To build only this one, PySysLinkBase has to be installed:
 
-`CppBlockEmbedded` takes a `Code` property containing a typed function named
-`computeOutputs`. Its signature must take sample time, current time, minor-step
-status, followed by one parameter for each input port, and return a `std::tuple`
-with one value for each output port. The plugin generates an exported
-`ComputeFunctionName` adapter around that function and builds it with CMake.
-For example:
-
-```cpp
-std::tuple<double> computeOutputs(
-    std::shared_ptr<PySysLinkBase::SampleTime> sampleTime,
-    double currentTime,
-    bool isMinorStep,
-    int input)
-{
-    return {currentTime + input};
-}
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+sudo cmake --install build
 ```
 
-If the code also defines a typed function named `zeroCrossings`, with the same
-parameters except `isMinorStep`, it gives the zero crossings of the block:
+## License
 
-```cpp
-double zeroCrossings(
-    std::shared_ptr<PySysLinkBase::SampleTime> sampleTime,
-    double currentTime,
-    int input)
-{
-    return input - 1.0;
-}
-```
-
-`CMakeBlock` takes a `ProjectDirectory` and `TargetName`. The project must
-define a shared-library target with that name and export the configured
-`ComputeFunctionName` using the generic entry-point signature shown above, and
-the `ZeroCrossingsFunctionName` if it is set. The
-project configures and links its own dependencies (including PySysLinkBase and
-the shared-library support headers); `CMakeConfigureArguments` can pass
-additional `-D` options to CMake. The plugin configures the project directly
-and uses CMake's File API to locate the built target artifact.
-
-Both require CMake, a C++17 compiler, and the PySysLinkBase and
-BlockTypeSupportsSharedLibrarySupport CMake packages. Project directories may
-be absolute or relative to the `.pslk` file. C++ source and build errors are
-reported as block-compilation errors.
+[GNU General Public License, version 3](LICENSE), with the [PySysLink Plugin Exception](PLUGIN_EXCEPTION.md): the plugins that
+add blocks to PySysLink can have any license, also a proprietary one.
